@@ -5,12 +5,22 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
+# The build runs cargo with a read-only token. Only the job that drafts the
+# release may write, and it builds nothing: it attaches the files the build job
+# made, as they are.
 jobs:
-  build-and-release:
-    name: Build WASM and create release
+  build:
+    name: Build WASM
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
+    # The release job takes the files by this id, not by their name: an artifact
+    # uploaded again under the same name has another id, and the download fails.
+    outputs:
+      release-files-id: ${{ steps.release-files.outputs.artifact-id }}
 
     steps:
       - name: Checkout repository
@@ -35,10 +45,54 @@ jobs:
           sha256sum "$wasm" | sed "s|$wasm|ic-frontend@$version.wasm|" > "ic-frontend@$version.wasm.sha256"
           cat "ic-frontend@$version.wasm.sha256"
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@da05d552573ad5aba039eaac05058a918a7bf631 # v2
+      # The release key signs this file: one line per attached asset, and the
+      # decompressed module's hash, which Casals sheets pin on registry.wasms.
+      - name: Compute release asset checksums
+        run: |
+          set -o pipefail # a failed gunzip fails the step instead of hashing nothing
+          version="${GITHUB_REF_NAME#v}"
+          echo "# SHA-256 checksums for release assets" > checksums.txt
+          sha256sum "ic-frontend@$version.wasm.gz" "ic-frontend@$version.wasm.sha256" >> checksums.txt
+          echo "# module sha256 (decompressed wasm; pin this on registry.wasms)" >> checksums.txt
+          module=$(gunzip -c "ic-frontend@$version.wasm.gz" | sha256sum | cut -d' ' -f1)
+          echo "$module  ic-frontend@$version.wasm.gz (module)" >> checksums.txt
+          cat checksums.txt
+
+      - id: release-files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          name: release-files
+          if-no-files-found: error
+          path: |
+            ic-frontend@*.wasm.gz
+            ic-frontend@*.wasm.sha256
+            checksums.txt
+
+  release:
+    name: Draft the release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      # merge-multiple puts the files in the workspace itself; without it, v4
+      # puts an artifact downloaded by id in a directory named after it.
+      - name: Download the release files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.release-files-id }}
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          # Stays a draft until the checksum file is signed with the release key
+          # (smart-social-contracts/.github scripts/sign-release.sh).
+          draft: true
+          fail_on_unmatched_files: true
           files: |
             ic-frontend@*.wasm.gz
             ic-frontend@*.wasm.sha256
+            checksums.txt
           generate_release_notes: true
