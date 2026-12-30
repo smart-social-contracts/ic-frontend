@@ -43,7 +43,6 @@ jobs:
           ic-wasm "$wasm" -o "$wasm" metadata ic-frontend:version -d "$version" -v public
           gzip -9 -n -c "$wasm" > "ic-frontend@$version.wasm.gz"
           sha256sum "$wasm" | sed "s|$wasm|ic-frontend@$version.wasm|" > "ic-frontend@$version.wasm.sha256"
-          cat "ic-frontend@$version.wasm.sha256"
 
       # The release key signs this file: one line per attached asset, and the
       # decompressed module's hash, which Casals sheets pin on registry.wasms.
@@ -90,6 +89,7 @@ jobs:
           # Stays a draft until the checksum file is signed with the release key
           # (smart-social-contracts/.github scripts/sign-release.sh).
           draft: true
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
           fail_on_unmatched_files: true
           files: |
             ic-frontend@*.wasm.gz
