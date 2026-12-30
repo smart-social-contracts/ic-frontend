@@ -34,6 +34,9 @@ public metadata:
 icp canister metadata <canister> ic-frontend:version -e ic
 ```
 
+`rust-toolchain.toml` pins the Rust version, so the release workflow can build a tag again to the same bytes.
+A `v*-rc<N>` tag makes a pre-release.
+
 Upgrading a canister that runs the stock DFINITY asset canister (or
 certified-assets 0.3.0) to ic-frontend keeps its assets and permissions.
 
