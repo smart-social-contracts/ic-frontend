@@ -19,7 +19,7 @@ them, and its versions are unrelated to theirs.
 - **No 503 after a delete.** Deleting an asset prunes the emptied branches of the
   certification tree, so the deleted path is answered by the fallback page instead
   of a gateway 503 (DFINITY #62, ported).
-- `CreateAsset` of an existing key is a no-op instead of a trap, and
+- `CreateAsset` of an existing key updates and certifies it instead of a trap, and
   `get_asset_properties` of a missing asset returns defaults.
 - Install and upgrade accept an empty argument (no bytes at all), as sent by
   orchestrators such as a Casals baton, and treat it as `null`.

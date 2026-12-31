@@ -462,12 +462,24 @@ impl State {
     }
 
     pub fn create_asset(&mut self, arg: CreateAssetArguments) -> Result<(), String> {
+        let aliases_before = self.dependent_keys(&arg.key);
+        if let Some(existing) = self.assets.get_mut(&arg.key) {
+            existing.is_aliased = arg.enable_aliasing;
+            delete_preexisting_asset_hashes(&mut self.asset_hashes, &aliases_before);
+        }
+        let dependent_keys = self.dependent_keys(&arg.key);
         if let Some(existing) = self.assets.get_mut(&arg.key) {
             existing.content_type = arg.content_type;
             existing.max_age = arg.max_age;
             existing.headers = arg.headers;
-            existing.is_aliased = arg.enable_aliasing;
             existing.allow_raw_access = arg.allow_raw_access;
+            on_asset_change(
+                &mut self.asset_hashes,
+                &arg.key,
+                existing,
+                dependent_keys,
+                Some(&self.encoded_canister_env),
+            );
             return Ok(());
         }
 
@@ -1545,6 +1557,13 @@ impl State {
             aliased_by(key)
                 .into_iter()
                 .filter(|k| !self.assets.contains_key(k))
+                .filter(|k| {
+                    // An alias of two assets answers with the first, as in get_asset.
+                    let first = aliases_of(k)
+                        .into_iter()
+                        .find(|a| self.assets.contains_key(a));
+                    first.as_ref() == Some(key)
+                })
                 .collect()
         } else {
             Vec::new()

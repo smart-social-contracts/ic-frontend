@@ -1884,29 +1884,56 @@ fn create_asset_is_idempotent_if_asset_exists() {
     let mut state = State::default();
     let system_context = mock_system_context();
     const FILE_BODY: &[u8] = b"<!DOCTYPE html><html>file body</html>";
+    const PAGE: &str = "/contents.html";
 
     create_assets(
         &mut state,
         &system_context,
-        vec![AssetBuilder::new("/contents.html", "text/html")
-            .with_encoding("identity", vec![FILE_BODY])],
+        vec![
+            AssetBuilder::new(PAGE, "text/html").with_encoding("identity", vec![FILE_BODY]),
+            AssetBuilder::new("/contents/index.html", "text/html")
+                .with_encoding("identity", vec![b"index"]),
+        ],
     );
 
-    state
-        .create_asset(CreateAssetArguments {
-            key: "/contents.html".to_string(),
-            content_type: "text/plain".to_string(),
-            max_age: Some(300),
-            headers: None,
-            allow_raw_access: None,
-            enable_aliasing: None,
+    let mut create_again = |key: &str, headers: &[(&str, &str)], enable_aliasing| {
+        state
+            .create_asset(CreateAssetArguments {
+                key: key.to_string(),
+                content_type: "text/plain".to_string(),
+                max_age: Some(300),
+                headers: Some(
+                    headers
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect(),
+                ),
+                allow_raw_access: None,
+                enable_aliasing,
+            })
+            .unwrap();
+        [PAGE, "/contents"].map(|path| {
+            let request = RequestBuilder::get(path).with_certificate_version(2);
+            certified_http_request(&state, request.build())
         })
-        .unwrap();
+    };
 
-    let props = state
-        .get_asset_properties("/contents.html".to_string())
-        .unwrap();
-    assert_eq!(props.max_age, Some(300));
+    for response in create_again(PAGE, &[("x-frame-options", "DENY")], None) {
+        assert_eq!(response.body.as_ref(), FILE_BODY);
+        assert_eq!(lookup_header(&response, "x-frame-options"), Some("DENY"));
+        assert_eq!(lookup_header(&response, "content-type"), Some("text/plain"));
+        assert_eq!(
+            lookup_header(&response, "cache-control"),
+            Some("max-age=300")
+        );
+    }
+    let [page, alias] = create_again(PAGE, &[], Some(false));
+    assert_eq!(lookup_header(&page, "x-frame-options"), None);
+    assert_eq!((page.status_code, alias.status_code), (200, 404));
+    let [_, alias] = create_again(PAGE, &[], Some(true));
+    assert_eq!(alias.body.as_ref(), FILE_BODY);
+    let [_, alias] = create_again("/contents/index.html", &[], None);
+    assert_eq!(alias.body.as_ref(), FILE_BODY);
 }
 
 #[test]
