@@ -2,9 +2,7 @@ use self::{
     tree::NestedTree,
     types::{
         certification::{AssetPath, HashTreePath, NestedTreeKey, RequestHash, WitnessResult},
-        http::{
-            build_ic_certificate_expression_from_headers, response_hash, HeaderField, FALLBACK_FILE,
-        },
+        http::{build_ic_certificate_expression_from_headers, response_hash, HeaderField},
     },
 };
 use crate::asset_certification::types::http::build_ic_certificate_expression_header;
@@ -20,45 +18,6 @@ pub use ic_certification::HashTree;
 pub type CertifiedResponses = NestedTree<NestedTreeKey, Vec<u8>>;
 
 impl CertifiedResponses {
-    /// Certifies a response for a number of paths with certification v2.
-    ///
-    /// # Arguments
-    /// * `paths`: path(s) to the resource
-    /// * `status_code`: HTTP status code of the response
-    /// * `headers`: All certified headers. It is possible to respond with additional headers, but only the ones supplied in this argument are certified
-    /// * `body`: Response body. Ignored if `body_hash.is_some()`
-    /// * `body_hash`: Hash of the response body. If supplied the response body will not be hashed, which can save a lot of computation
-    ///
-    /// # Return Value
-    /// * `Vec<HashTreePath>`: `HashTreePath`s corresponding to the supplied `paths`. Can be used to remove or re-insert certification for a specific response without having to re-compute the full path
-    pub fn certify_response(
-        &mut self,
-        paths: &[&str],
-        status_code: u16,
-        headers: &[(String, Value)],
-        body: &[u8],
-        body_hash: Option<[u8; 32]>,
-    ) -> Vec<HashTreePath> {
-        let certificate_expression = build_ic_certificate_expression_from_headers(headers);
-        let request_hash = RequestHash::default(); // request certification currently not supported
-        let body_hash = body_hash.unwrap_or_else(|| sha2::Sha256::digest(body).into());
-        let response_hash = response_hash(headers, status_code, &body_hash);
-
-        paths
-            .iter()
-            .map(|path| {
-                let asset_path = AssetPath::from(path);
-                let hash_tree_path = asset_path.hash_tree_path(
-                    &certificate_expression,
-                    &request_hash,
-                    response_hash,
-                );
-                self.certify_response_precomputed(&hash_tree_path);
-                hash_tree_path
-            })
-            .collect()
-    }
-
     /// Certifies a response for a number of paths with certification v1.
     ///
     /// REPLACES a previously certified response for any given path because v1 certification only supports one certified response per path.
@@ -120,14 +79,6 @@ impl CertifiedResponses {
         hash_tree_path
     }
 
-    /// Certifies a response that can be used if no certified response is available for the requested path with certification v1.
-    /// Alias for `self.certify_response_v1(&["/index.html"], body, body_hash)`.
-    ///
-    /// REPLACES a previously certified response because v1 certification only supports one certified response per path.
-    pub fn certify_fallback_response_v1(&mut self, body: &[u8], body_hash: Option<[u8; 32]>) {
-        self.certify_response_v1(&[FALLBACK_FILE], body, body_hash)
-    }
-
     /// Certifies a response. Expects a finished `HashTreePath`, skipping the (sometimes expensive) computation of the `HashTreePath`.
     pub fn certify_response_precomputed(&mut self, path: &HashTreePath) {
         self.insert(path.as_vec(), Vec::new());
@@ -153,11 +104,6 @@ impl CertifiedResponses {
     /// Removes the certified fallback response for certification v1
     pub fn remove_fallback_responses_v1(&mut self) {
         self.delete(HashTreePath::not_found_base_path_v1().as_vec());
-    }
-
-    /// Removes a specific response from the certified responses. Expects a finished `HashTreePath`, skipping the (sometimes expensive) computation of the `HashTreePath`.
-    pub fn remove_response_precomputed(&mut self, path: &HashTreePath) {
-        self.delete(path.as_vec());
     }
 
     /// If the path has certified responses this function creates a hash tree that proves...

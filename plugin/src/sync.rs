@@ -43,7 +43,7 @@ fn ensure_commit_permission(identity_principal: &str) -> Result<(), String> {
     let principal = Principal::from_text(identity_principal)
         .map_err(|e| format!("invalid identity principal '{identity_principal}': {e}"))?;
 
-    let permitted = canister::list_permitted(Permission::Commit)?;
+    let permitted = canister::list_permitted_via_proxy(Permission::Commit)?;
     if permitted.contains(&principal) {
         println!("proxy mode: identity already has Commit permission");
         return Ok(());

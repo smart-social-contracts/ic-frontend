@@ -23,6 +23,10 @@ them, and its versions are unrelated to theirs.
   `get_asset_properties` of a missing asset returns defaults.
 - Install and upgrade accept an empty argument (no bytes at all), as sent by
   orchestrators such as a Casals baton, and treat it as `null`.
+- An update from outside is accepted only from a controller or a holder of any
+  permission, also for the methods without a guard (`list_permitted`,
+  `validate_*`) and for a read sent as an update. Queries, HTTP and calls from
+  other canisters work as before.
 
 ## Releases
 

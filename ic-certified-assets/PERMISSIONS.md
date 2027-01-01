@@ -48,6 +48,7 @@ These are serialised to `StableStatePermissionsV2` on upgrade and restored in
 | `has_permission_or_is_controller(p)` | principal is in list **or** is a controller |
 | `is_manager_or_controller()` | `ManagePermissions` list or controller |
 | `is_controller()` | platform-level controller only |
+| `may_send_updates(caller, is_controller)` | principal is in any list **or** is a controller; `canister/` accepts no other update from outside |
 
 ---
 
@@ -76,7 +77,7 @@ These are serialised to `StableStatePermissionsV2` on upgrade and restored in
 | `deauthorize` | `Commit` (self) or controller (others) |
 | `revoke_permission` | self: any listed permission; others: `ManagePermissions` or controller |
 | `take_ownership` | controller only |
-| `list_authorized` / `list_permitted` | none (public) |
+| `list_authorized` / `list_permitted` | from a canister: none; from outside: any |
 | `get` / `get_chunk` / `list` / `api_version` | none (public) |
 
 ---
@@ -118,8 +119,8 @@ Before starting the upload flow, the plugin should:
 
 1. **Detect proxy mode** — `SyncExecInput::proxy_canister_id` is `Some`.
 
-2. **Check current permissions** — call `list_permitted(Commit)` as a direct
-   query (no proxy needed; this method is public). Parse the returned
+2. **Check current permissions** — call `list_permitted(Commit)` through the
+   proxy (`direct: false`): from outside it needs a permission. Parse the returned
    `Vec<Principal>` and check whether `input.identity_principal` is present.
 
 3. **Grant if missing** — if the user's principal is not in the list, make a
@@ -146,7 +147,7 @@ user.
 ### Candid reference
 
 ```candid
-// Public read — no permission required; update (not query) call
+// Update (not query) call: free for canisters, from outside it needs a permission
 list_permitted : (ListPermitted) -> (vec principal);
 
 // Requires ManagePermissions or controller
