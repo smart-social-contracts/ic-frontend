@@ -221,32 +221,33 @@ pub fn commit_batch(args: CommitBatchArguments) -> Result<(), String> {
     call_void("commit_batch", args, ty::CallType::Update)
 }
 
-pub fn list_permitted(permission: Permission) -> Result<Vec<Principal>, String> {
-    call::<_, Vec<Principal>>(
-        "list_permitted",
-        ListPermittedArguments { permission },
-        ty::CallType::Update,
-    )
-}
-
 // Routes through the proxy (direct: false) so the proxy canister — the
 // controller — can authorise the call on the assets canister.
+fn call_via_proxy<A: CandidType>(method: &str, arg: A) -> Result<Vec<u8>, String> {
+    let arg = Encode!(&arg).map_err(|e| format!("encode arg for {method}: {e}"))?;
+    canister_call(&CanisterCallRequest {
+        method: method.to_string(),
+        arg,
+        call_type: ty::CallType::Update,
+        direct: false,
+        cycles: 0,
+    })
+    .map_err(|e| format!("{method}: {e}"))
+}
+
+pub fn list_permitted_via_proxy(permission: Permission) -> Result<Vec<Principal>, String> {
+    let bytes = call_via_proxy("list_permitted", ListPermittedArguments { permission })?;
+    Decode!(&bytes, Vec<Principal>).map_err(|e| format!("decode reply from list_permitted: {e}"))
+}
+
 pub fn grant_permission_via_proxy(
     to_principal: Principal,
     permission: Permission,
 ) -> Result<(), String> {
-    let arg_bytes = Encode!(&GrantPermissionArguments {
+    let arg = GrantPermissionArguments {
         to_principal,
-        permission
-    })
-    .map_err(|e| format!("encode arg for grant_permission: {e}"))?;
-    let req = CanisterCallRequest {
-        method: "grant_permission".to_string(),
-        arg: arg_bytes,
-        call_type: ty::CallType::Update,
-        direct: false,
-        cycles: 0,
+        permission,
     };
-    let bytes = canister_call(&req).map_err(|e| format!("grant_permission: {e}"))?;
+    let bytes = call_via_proxy("grant_permission", arg)?;
     Decode!(&bytes).map_err(|e| format!("decode reply from grant_permission: {e}"))
 }

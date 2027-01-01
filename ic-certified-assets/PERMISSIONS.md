@@ -119,8 +119,8 @@ Before starting the upload flow, the plugin should:
 
 1. **Detect proxy mode** — `SyncExecInput::proxy_canister_id` is `Some`.
 
-2. **Check current permissions** — call `list_permitted(Commit)` as a direct
-   query (no proxy needed; this method is public). Parse the returned
+2. **Check current permissions** — call `list_permitted(Commit)` through the
+   proxy (`direct: false`): from outside it needs a permission. Parse the returned
    `Vec<Principal>` and check whether `input.identity_principal` is present.
 
 3. **Grant if missing** — if the user's principal is not in the list, make a
@@ -147,7 +147,7 @@ user.
 ### Candid reference
 
 ```candid
-// Public read — no permission required; update (not query) call
+// Update (not query) call: free for canisters, from outside it needs a permission
 list_permitted : (ListPermitted) -> (vec principal);
 
 // Requires ManagePermissions or controller
