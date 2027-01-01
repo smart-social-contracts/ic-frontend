@@ -393,6 +393,12 @@ pub fn has_permission_or_is_controller(permission: &Permission) -> Result<(), St
     }
 }
 
+pub fn may_send_updates(caller: &Principal, is_controller: bool) -> bool {
+    use Permission::{Commit, ManagePermissions, Prepare};
+    let holds = |p| with_state(|s| s.has_permission(caller, p));
+    is_controller || [Prepare, Commit, ManagePermissions].iter().any(holds)
+}
+
 pub fn is_manager_or_controller() -> Result<(), String> {
     has_permission_or_is_controller(&Permission::ManagePermissions)
 }
@@ -789,6 +795,21 @@ macro_rules! export_canister_methods {
             $crate::validate_configure(arg)
         }
     };
+}
+
+#[test]
+fn updates_are_accepted_from_controllers_and_permission_holders() {
+    use Permission::{Commit, ManagePermissions, Prepare};
+    let caller = Principal::from_slice(&[7; 29]);
+    assert!(!may_send_updates(&caller, false));
+    assert!(may_send_updates(&caller, true));
+    for permission in [Prepare, Commit, ManagePermissions] {
+        with_state_mut(|s| s.grant_permission(caller, &permission));
+        assert!(may_send_updates(&caller, false));
+        assert!(!may_send_updates(&Principal::anonymous(), false));
+        with_state_mut(|s| s.revoke_permission(caller, &permission));
+        assert!(!may_send_updates(&caller, false));
+    }
 }
 
 #[test]

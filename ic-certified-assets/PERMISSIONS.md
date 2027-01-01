@@ -48,6 +48,7 @@ These are serialised to `StableStatePermissionsV2` on upgrade and restored in
 | `has_permission_or_is_controller(p)` | principal is in list **or** is a controller |
 | `is_manager_or_controller()` | `ManagePermissions` list or controller |
 | `is_controller()` | platform-level controller only |
+| `may_send_updates(caller, is_controller)` | principal is in any list **or** is a controller; `canister/` accepts no other update from outside |
 
 ---
 
@@ -76,7 +77,7 @@ These are serialised to `StableStatePermissionsV2` on upgrade and restored in
 | `deauthorize` | `Commit` (self) or controller (others) |
 | `revoke_permission` | self: any listed permission; others: `ManagePermissions` or controller |
 | `take_ownership` | controller only |
-| `list_authorized` / `list_permitted` | none (public) |
+| `list_authorized` / `list_permitted` | from a canister: none; from outside: any |
 | `get` / `get_chunk` / `list` / `api_version` | none (public) |
 
 ---

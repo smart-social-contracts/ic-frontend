@@ -1,6 +1,7 @@
 mod state;
 
-use ic_cdk::{init, post_upgrade, pre_upgrade};
+use ic_cdk::api::{accept_message, is_controller, msg_caller};
+use ic_cdk::{init, inspect_message, post_upgrade, pre_upgrade};
 use ic_certified_assets::types::AssetCanisterArgs;
 
 use crate::state::{
@@ -38,6 +39,14 @@ fn post_upgrade(args: Option<AssetCanisterArgs>) {
         load_stable_state().expect("failed to deserialize stable state")
     };
     ic_certified_assets::post_upgrade(stable_state, args);
+}
+
+#[inspect_message]
+fn inspect_message() {
+    let caller = msg_caller();
+    if ic_certified_assets::may_send_updates(&caller, is_controller(&caller)) {
+        accept_message();
+    }
 }
 
 ic_certified_assets::export_canister_methods!();
