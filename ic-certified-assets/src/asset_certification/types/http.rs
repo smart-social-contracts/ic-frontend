@@ -82,13 +82,6 @@ impl StreamingCallbackToken {
 }
 
 impl HttpRequest {
-    pub fn get_path(&self) -> &str {
-        match self.url.find('?') {
-            Some(i) => &self.url[..i],
-            None => &self.url[..],
-        }
-    }
-
     pub fn get_header_value(&self, header_key: &str) -> Option<&String> {
         self.headers
             .iter()
@@ -286,16 +279,6 @@ impl HttpResponse {
             }
         }
         None
-    }
-
-    pub fn build_400(err_msg: &str) -> Self {
-        HttpResponse {
-            status_code: 400,
-            headers: vec![],
-            body: RcBytes::from(ByteBuf::from(err_msg)),
-            upgrade: None,
-            streaming_strategy: None,
-        }
     }
 
     pub fn build_404(certificate_header: HeaderField, cert_version: u16) -> HttpResponse {
